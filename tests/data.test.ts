@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { loadRoutes } from '../src/data/index.js';
-import { STOP_BY_ID } from '../src/data/stops.js';
+import { STOP_BY_ID, STOPS, getStop } from '../src/data/stops.js';
 import { haversineM, polylineLengthM } from '../src/domain/geo.js';
-import { getStop } from '../src/data/stops.js';
 
 const routes = await loadRoutes();
 
@@ -78,6 +77,20 @@ describe('cached route data', () => {
         expect(point.lon).toBeGreaterThan(88.0);
         expect(point.lon).toBeLessThan(92.7);
       }
+    }
+  });
+});
+
+describe('district stop coverage', () => {
+  it('covers all 64 districts of Bangladesh with valid coordinates', () => {
+    const districts = new Set(STOPS.map((s) => s.district));
+    expect(districts.size).toBe(64);
+
+    for (const stop of STOPS) {
+      expect(stop.lat).toBeGreaterThan(20.5);
+      expect(stop.lat).toBeLessThan(26.7);
+      expect(stop.lon).toBeGreaterThan(88.0);
+      expect(stop.lon).toBeLessThan(92.7);
     }
   });
 });
