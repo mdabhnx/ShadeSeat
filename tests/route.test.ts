@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sliceRoute, stopKm } from '../src/domain/route.js';
+import { reverseRoute, sliceRoute, stopKm } from '../src/domain/route.js';
 import { meridianRoute } from './fixtures.js';
 
 describe('sliceRoute', () => {
@@ -46,5 +46,18 @@ describe('stopKm', () => {
     expect(stopKm(route, 'a')).toBe(0);
     expect(stopKm(route, 'b')).toBeCloseTo(route.totalKm, 1);
     expect(stopKm(route, 'nope')).toBeNull();
+  });
+});
+
+describe('reverseRoute', () => {
+  it('reverses a route while keeping km monotonic from zero', () => {
+    const rev = reverseRoute(meridianRoute());
+    expect(rev.fromStopId).toBe('b');
+    expect(rev.toStopId).toBe('a');
+    expect(rev.polyline[0]!.km).toBe(0);
+    expect(rev.polyline[rev.polyline.length - 1]!.km).toBeCloseTo(rev.totalKm, 1);
+    for (let i = 1; i < rev.polyline.length; i++) {
+      expect(rev.polyline[i]!.km).toBeGreaterThanOrEqual(rev.polyline[i - 1]!.km);
+    }
   });
 });

@@ -68,6 +68,33 @@ export function sliceRoute(route: Route, fromKm: number, toKm: number): Route {
   };
 }
 
+/**
+ * Reverse a route (e.g. Chattogram → Dhaka from the cached Dhaka → Chattogram
+ * geometry) while keeping cumulative km monotonic from 0 to totalKm.
+ */
+export function reverseRoute(route: Route): Route {
+  const totalKm = route.totalKm;
+  const polyline = [...route.polyline].reverse().map((p) => ({
+    lat: p.lat,
+    lon: p.lon,
+    km: Number(Math.max(0, totalKm - p.km).toFixed(3)),
+  }));
+  const stops = [...route.stops].reverse().map((s) => ({
+    stopId: s.stopId,
+    atKm: Number(Math.max(0, totalKm - s.atKm).toFixed(2)),
+  }));
+
+  return {
+    ...route,
+    id: `${route.id}#rev`,
+    name: `${stops[0]?.stopId ?? route.toStopId} → ${stops[stops.length - 1]?.stopId ?? route.fromStopId}`,
+    fromStopId: route.toStopId,
+    toStopId: route.fromStopId,
+    stops,
+    polyline,
+  };
+}
+
 export function stopKm(route: Route, stopId: string): number | null {
   const hit = route.stops.find((s) => s.stopId === stopId);
   return hit ? hit.atKm : null;
