@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { reverseRoute, sliceRoute, stopKm } from '../src/domain/route.js';
+import { buildDirectRoute, reverseRoute, sliceRoute, stopKm } from '../src/domain/route.js';
+import { getStop } from '../src/data/stops.js';
 import { meridianRoute } from './fixtures.js';
 
 describe('sliceRoute', () => {
@@ -49,7 +50,7 @@ describe('stopKm', () => {
   });
 });
 
-describe('reverseRoute', () => {
+describe('reverseRoute and buildDirectRoute', () => {
   it('reverses a route while keeping km monotonic from zero', () => {
     const rev = reverseRoute(meridianRoute());
     expect(rev.fromStopId).toBe('b');
@@ -59,5 +60,13 @@ describe('reverseRoute', () => {
     for (let i = 1; i < rev.polyline.length; i++) {
       expect(rev.polyline[i]!.km).toBeGreaterThanOrEqual(rev.polyline[i - 1]!.km);
     }
+  });
+
+  it('builds an approximate direct route between any two districts', () => {
+    const direct = buildDirectRoute(getStop('barishal'), getStop('rangpur'));
+    expect(direct.approximate).toBe(true);
+    expect(direct.totalKm).toBeGreaterThan(300);
+    expect(direct.polyline.length).toBeGreaterThan(100);
+    expect(direct.stops).toHaveLength(2);
   });
 });

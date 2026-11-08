@@ -1,6 +1,11 @@
-import { interpolate } from './geo.js';
+import { haversineM, interpolate, resample } from './geo.js';
 import type { KmPoint } from './geo.js';
-import type { Route } from './types.js';
+import type { Route, Stop } from './types.js';
+
+/** Typical road winding factor over crow-flight distance across Bangladesh. */
+const ROAD_TORTUOSITY = 1.25;
+/** Typical intercity highway average speed in km/h for uncached district pairs. */
+const EST_SPEED_KPH = 48;
 
 /** Point at an exact cumulative distance, interpolating if needed. */
 function pointAtKm(polyline: readonly KmPoint[], km: number): KmPoint {
@@ -92,6 +97,46 @@ export function reverseRoute(route: Route): Route {
     toStopId: route.fromStopId,
     stops,
     polyline,
+  };
+}
+
+/**
+ * Build an approximate point-to-point route between any two districts when no
+ * cached OSRM corridor links them directly.
+ */
+export function buildDirectRoute(fromStop: Stop, toStop: Stop): Route {
+  if (fromStop.id === toStop.id) {
+    throw new RangeError('buildDirectRoute: origin and destination must be different');
+  }
+
+  const straightKm = haversineM(fromStop, toStop) / 1000;
+  if (!(straightKm > 0)) {
+    throw new RangeError('buildDirectRoute: stops share identical coordinates');
+  }
+
+  const totalKm = Number((straightKm * ROAD_TORTUOSITY).toFixed(2));
+  const rawPoints = resample([fromStop, toStop], 250);
+  const rawTotal = rawPoints[rawPoints.length - 1]!.km || straightKm;
+  const polyline: KmPoint[] = rawPoints.map((p) => ({
+    lat: p.lat,
+    lon: p.lon,
+    km: Number(((p.km / rawTotal) * totalKm).toFixed(3)),
+  }));
+
+  return {
+    id: `${fromStop.id}--${toStop.id}`,
+    name: `${fromStop.name} → ${toStop.name}`,
+    fromStopId: fromStop.id,
+    toStopId: toStop.id,
+    stops: [
+      { stopId: fromStop.id, atKm: 0 },
+      { stopId: toStop.id, atKm: totalKm },
+    ],
+    polyline,
+    totalKm,
+    typicalDurationMin: Math.max(15, Math.round((totalKm / EST_SPEED_KPH) * 60)),
+    approximate: true,
+    operators: [],
   };
 }
 
