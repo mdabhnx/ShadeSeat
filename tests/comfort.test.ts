@@ -177,8 +177,15 @@ describe('analyseTrip', () => {
     expect(analysis.verdict).toMatch(/after dark/);
     expect(analysis.daylightFraction).toBe(0);
     for (const seat of analysis.seats) {
-      expect(seat.score).toBeCloseTo(1, 5);
+      // Shade is irrelevant at night, so every seat is perfectly shaded...
+      expect(seat.shadeScore).toBeCloseTo(1, 5);
+      expect(seat.score).toBeGreaterThan(0);
     }
+
+    // ...but ride quality still matters: the middle of the cabin beats the back.
+    const middleSeat = analysis.seats.find((s) => s.seat.id === '6A')!;
+    const backSeat = analysis.seats.find((s) => s.seat.id === '12A')!;
+    expect(middleSeat.score).toBeGreaterThan(backSeat.score);
   });
 
   it('orders seats from most to least comfortable', () => {

@@ -35,6 +35,8 @@ export const PHYSICS = {
   segmentMinLateral: 0.2,
   /** Segments shorter than this are absorbed so the timeline reads cleanly. */
   mergeSegmentsBelowMin: 3,
+  /** How much shade (versus where the seat is along the cabin) drives the score. */
+  seatScoreShadeWeight: 0.75,
 } as const;
 
 /** How far horizontally sunlight reaches into the cabin at a given elevation. */
@@ -46,6 +48,23 @@ export function penetrationDepthM(altitudeDeg: number): number {
 /** Soft 0..1 "is this seat inside the sunlit band" test. */
 function softLit(depthM: number, offsetM: number): number {
   return clamp01((depthM - offsetM) / PHYSICS.edgeSoftnessM + 0.5);
+}
+
+/**
+ * Ride quality by row. Buses pivot around their axles, so the middle of the
+ * cabin is the smoothest place to sit while the front and back rows bounce the
+ * most. This deliberately peaks at the centre row(s) and falls off towards both
+ * ends, which is why "middle seats are almost always best".
+ */
+export function rowRideComfort(row: number, rows: number): number {
+  if (rows <= 1) return 1;
+
+  const centerLow = Math.floor((rows + 1) / 2);
+  const centerHigh = Math.ceil((rows + 1) / 2);
+  const halfSpan = Math.max(1, Math.floor(rows / 2));
+  const distance = Math.min(Math.abs(row - centerLow), Math.abs(row - centerHigh));
+
+  return clamp01(1 - distance / halfSpan);
 }
 
 /**
@@ -93,7 +112,11 @@ export interface SeatScore {
   seat: Seat;
   /** Exposure-weighted share of the trip this seat spends in direct sun, 0..1. */
   sunFraction: number;
-  /** 1 = fully shaded and comfortable, 0 = cooked. */
+  /** Shade-only score, 1 = fully shaded, 0 = cooked. */
+  shadeScore: number;
+  /** Ride-quality factor from the seat's row, 1 = middle of the cabin. */
+  rowComfort: number;
+  /** Final comfort score blending shade and ride position, 0..1. */
   score: number;
   reasons: string[];
 }
@@ -313,7 +336,12 @@ export function analyseTrip(
 
   const seats: SeatScore[] = layout.seats.map((seat) => {
     const sunFraction = totalSeconds > 0 ? (seatSun.get(seat.id) ?? 0) / totalSeconds : 0;
-    const score = clamp01(1 - sunFraction);
+    const shadeScore = clamp01(1 - sunFraction);
+    const rowComfort = rowRideComfort(seat.row, layout.rows);
+    const score = clamp01(
+      PHYSICS.seatScoreShadeWeight * shadeScore +
+        (1 - PHYSICS.seatScoreShadeWeight) * rowComfort,
+    );
     const reasons: string[] = [];
 
     if (sunFraction < 0.08) {
@@ -337,7 +365,17 @@ export function analyseTrip(
       reasons.push('Window glazing still lets in heat even in shade.');
     }
 
-    return { seat, sunFraction, score, reasons };
+    if (rowComfort < 0.5) {
+      reasons.push(
+        seat.row <= layout.rows / 2
+          ? 'Near the front of the cabin — more engine noise and bounce.'
+          : 'Near the back of the cabin — more bounce over the rear axle.',
+      );
+    } else if (rowComfort > 0.9) {
+      reasons.push('Mid-cabin row — the smoothest ride.');
+    }
+
+    return { seat, sunFraction, shadeScore, rowComfort, score, reasons };
   });
 
   seats.sort((a, b) => b.score - a.score || a.seat.id.localeCompare(b.seat.id));
