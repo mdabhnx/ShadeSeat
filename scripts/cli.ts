@@ -190,7 +190,7 @@ function renderReport(route: Route, analysis: TripAnalysis, layout: BusLayout): 
     '  Sun timeline',
     renderSegments(analysis),
     '',
-    '  Seat map — █ most comfortable (shaded)  →  · most sun',
+    '  Seat map — █ most comfortable  →  · least comfortable',
     renderSeatMap(analysis, layout),
     '',
     `  Best seats:  ${best.map((s) => `${s.seat.id} (${(s.score * 100).toFixed(0)}%)`).join(', ')}`,
