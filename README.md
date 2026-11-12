@@ -45,8 +45,8 @@ Consequences encoded in `src/domain/comfort.ts`:
 - **Window seats are not automatically the problem.** At low sun the aisle seat
   is just as lit as the window seat.
 - **Noon is not the worst case.** Mid-afternoon is.
-- **A window seat on the shaded side is the best seat on the bus** — it gets the
-  view without the sun.
+- **The best seat is usually a mid-cabin seat on the shaded side** — it gets the
+  smoothest ride and the view without the sun.
 
 ## Architecture
 
@@ -94,8 +94,8 @@ The CLI prints the verdict, the sun timeline, and a heat-mapped seat plan:
 ```
   Sit on the LEFT. The right side takes sun for 38% of the journey versus 17% on the left.
 
-  Best seats:  10B (95%), 11B (95%), 12B (95%), 3B (95%), 4B (95%), 5B (95%)
-  Avoid:       2D (78%), 1D (78%), 9D (78%)
+  Best seats:  6B (96%), 7B (96%), 6A (96%), 7A (96%), 5B (92%), 8B (92%)
+  Avoid:       1D (62%), 12D (62%), 1C (62%)
 ```
 
 ## Model assumptions, stated plainly
