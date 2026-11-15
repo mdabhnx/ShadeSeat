@@ -16,15 +16,16 @@ export const pct = (n: number): string => `${Math.round(n * 100)}%`;
 export function scoreColor(score: number): string {
   const clamped = Math.max(0, Math.min(1, score));
   const hue = 4 + clamped * 136;
-  return `hsl(${hue.toFixed(0)} 68% 44%)`;
+  return `hsl(${hue.toFixed(0)} 70% 38%)`;
 }
 
 export function scoreLabel(score: number): string {
-  if (score > 0.85) return 'comfortable';
-  if (score > 0.65) return 'mostly shaded';
-  if (score > 0.4) return 'partly sunlit';
-  if (score > 0.2) return 'sunlit much of the trip';
-  return 'in direct sun most of the trip';
+  if (score > 0.85) return 'very comfortable';
+  if (score > 0.7) return 'comfortable';
+  if (score > 0.55) return 'fairly comfortable';
+  if (score > 0.4) return 'some sun / rougher ride';
+  if (score > 0.2) return 'sunny and rough';
+  return 'sunny, roughest ride';
 }
 
 /** Parse a `datetime-local` value as Bangladesh local time. */
