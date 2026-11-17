@@ -5,5 +5,14 @@
 }
 
 html {
-  background: #0b1120;
+  background: #020617;
+}
+
+.seat-node:focus-visible rect[data-seat] {
+  stroke: #38bdf8;
+  stroke-width: 2.5;
+}
+
+.seat-node:hover rect[data-seat] {
+  filter: brightness(1.12);
 }
