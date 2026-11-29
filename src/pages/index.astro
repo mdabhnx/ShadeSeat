@@ -1,0 +1,138 @@
+---
+import '../styles/global.css';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Road Tracker — which side of the bus is in shade?</title>
+    <meta
+      name="description"
+      content="Pick a bus route and departure time in Bangladesh and find the seats that stay out of the sun."
+    />
+  </head>
+
+  <body class="min-h-dvh bg-slate-950 text-slate-100 antialiased">
+    <main class="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-8 sm:py-12">
+      <header class="space-y-2">
+        <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">Road Tracker</h1>
+        <p class="text-sm text-slate-400">
+          Bangladesh buses run east, west, north and south all day — and the sun moves with
+          them. Pick your route and departure, and this works out which side of the cabin
+          stays in shade.
+        </p>
+      </header>
+
+      <section
+        class="grid gap-4 rounded-xl border border-slate-800 bg-slate-900/60 p-4 sm:grid-cols-2"
+      >
+        <label class="flex flex-col gap-1.5 text-xs text-slate-400 sm:col-span-2">
+          Route
+          <select
+            id="corridor"
+            class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-sky-500"
+          ></select>
+        </label>
+
+        <label class="flex flex-col gap-1.5 text-xs text-slate-400">
+          From
+          <select
+            id="from-stop"
+            class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-sky-500"
+          ></select>
+        </label>
+
+        <label class="flex flex-col gap-1.5 text-xs text-slate-400">
+          To
+          <select
+            id="to-stop"
+            class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-sky-500"
+          ></select>
+        </label>
+
+        <label class="flex flex-col gap-1.5 text-xs text-slate-400">
+          Departure (Bangladesh time)
+          <input
+            id="when"
+            type="datetime-local"
+            class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-sky-500"
+          />
+        </label>
+
+        <label class="flex flex-col gap-1.5 text-xs text-slate-400">
+          Bus layout
+          <select
+            id="layout"
+            class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-sky-500"
+          ></select>
+        </label>
+      </section>
+
+      <div
+        id="error"
+        class="hidden rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
+        role="alert"
+      ></div>
+
+      <section id="result" class="flex flex-col gap-6">
+        <div class="space-y-1.5">
+          <p id="verdict" class="text-xl font-semibold text-emerald-300"></p>
+          <div id="meta" class="text-xs text-slate-400"></div>
+        </div>
+
+        <div id="stats" class="grid gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4"></div>
+
+        <div class="space-y-2">
+          <h2 class="text-xs font-medium uppercase tracking-wide text-slate-500">
+            How the sun moves during your trip
+          </h2>
+          <div id="timeline" class="flex h-4 w-full overflow-hidden rounded-md bg-slate-800"></div>
+          <div class="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">
+            <span><i class="mr-1 inline-block h-2 w-2 rounded-sm bg-sky-400/80"></i>sun on the left</span>
+            <span><i class="mr-1 inline-block h-2 w-2 rounded-sm bg-amber-400/80"></i>sun on the right</span>
+            <span><i class="mr-1 inline-block h-2 w-2 rounded-sm bg-slate-600/60"></i>no side sun or after dark</span>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <h2 class="text-xs font-medium uppercase tracking-wide text-slate-500">
+            Seat comfort — hover a seat for detail
+          </h2>
+          <div
+            id="seatmap"
+            class="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-slate-400"
+          ></div>
+          <div class="flex items-center gap-2 text-[11px] text-slate-500">
+            <span>in sun</span>
+            <span
+              class="h-2 w-24 rounded-full"
+              style="background: linear-gradient(90deg, hsl(4 68% 44%), hsl(72 68% 44%), hsl(140 68% 44%))"
+            ></span>
+            <span>in shade</span>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <h2 class="text-xs font-medium uppercase tracking-wide text-slate-500">Best seats</h2>
+          <div id="best" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <ul id="notes" class="list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-slate-500"></ul>
+      </section>
+
+      <footer class="border-t border-slate-800 pt-4 text-[11px] leading-relaxed text-slate-600">
+        <p>
+          Road geometry © OpenStreetMap contributors, ODbL, routed with OSRM. Sun positions
+          computed with Astronomy Engine. Comfort assumes a 1&nbsp;m window band and constant
+          average speed.
+        </p>
+      </footer>
+    </main>
+
+    <script>
+      import '../ui/app.ts';
+    </script>
+  </body>
+</html>

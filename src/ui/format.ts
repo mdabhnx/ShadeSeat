@@ -1,0 +1,52 @@
+/** Shared display helpers. Kept free of DOM so both UI and CLI can use them. */
+
+export const hhmm = (d: Date): string =>
+  d.toLocaleTimeString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Dhaka',
+  });
+
+export const pct = (n: number): string => `${Math.round(n * 100)}%`;
+
+/**
+ * Comfort colour ramp: red (0) → amber (0.5) → emerald (1).
+ * Hue 4 is a deep red, 140 a fresh green.
+ */
+export function scoreColor(score: number): string {
+  const clamped = Math.max(0, Math.min(1, score));
+  const hue = 4 + clamped * 136;
+  return `hsl(${hue.toFixed(0)} 68% 44%)`;
+}
+
+export function scoreLabel(score: number): string {
+  if (score > 0.85) return 'comfortable';
+  if (score > 0.65) return 'mostly shaded';
+  if (score > 0.4) return 'partly sunlit';
+  if (score > 0.2) return 'sunlit much of the trip';
+  return 'in direct sun most of the trip';
+}
+
+/** Parse a `datetime-local` value as Bangladesh local time. */
+export function parseDhakaLocal(value: string): Date {
+  const withOffset = /(?:Z|[+-]\d{2}:?\d{2})$/.test(value) ? value : `${value}:00+06:00`;
+  const date = new Date(withOffset);
+  if (Number.isNaN(date.getTime())) throw new Error(`Invalid date: ${value}`);
+  return date;
+}
+
+/** Format a Date for a `datetime-local` input, in Dhaka time. */
+export function toDhakaLocalInput(date: Date): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dhaka',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(date);
+
+  const get = (type: string): string => parts.find((p) => p.type === type)?.value ?? '00';
+  return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
+}
