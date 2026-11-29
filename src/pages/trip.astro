@@ -1,0 +1,178 @@
+---
+import TripControls from '../components/TripControls.astro';
+import '../styles/global.css';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Trip Seat Recommendation — Road Tracker</title>
+    <meta
+      name="description"
+      content="Sun exposure analysis and seat comfort map for your Bangladesh bus trip."
+    />
+  </head>
+
+  <body class="min-h-dvh bg-slate-950 text-slate-100 antialiased">
+    <main class="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 sm:py-10">
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <a
+          href="/"
+          class="inline-flex items-center gap-2 text-sm font-semibold text-white transition-colors hover:text-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
+        >
+          <span class="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true"></span>
+          <span>Road Tracker</span>
+        </a>
+
+        <a
+          id="new-route-link"
+          href="/"
+          class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900/70 px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-slate-700 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
+        >
+          <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path
+              fill-rule="evenodd"
+              d="M17 10a.75.75 0 0 1-.75.75H5.612l4.158 3.96a.75.75 0 1 1-1.04 1.08l-5.5-5.25a.75.75 0 0 1 0-1.08l5.5-5.25a.75.75 0 1 1 1.04 1.08L5.612 9.25H16.25A.75.75 0 0 1 17 10Z"
+              clip-rule="evenodd"
+            />
+          </svg>
+          <span>New route</span>
+        </a>
+      </header>
+
+      <h1 id="trip-heading" class="text-xl font-semibold tracking-tight text-white sm:text-2xl">
+        Trip seat recommendation
+      </h1>
+
+      <details
+        id="trip-options-details"
+        class="trip-details rounded-2xl border border-slate-800/90 bg-slate-900/60 shadow-lg shadow-slate-950/40"
+      >
+        <summary
+          id="trip-options-summary"
+          class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3.5 text-left transition-colors hover:bg-slate-900/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500/60 sm:px-5"
+        >
+          <span class="flex min-w-0 items-center gap-3">
+            <svg
+              data-details-chevron
+              class="h-4 w-4 shrink-0 text-slate-400"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                fill-rule="evenodd"
+                d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z"
+                clip-rule="evenodd"
+              />
+            </svg>
+            <span class="min-w-0">
+              <span id="summary-route" class="block truncate text-sm font-semibold text-white"></span>
+              <span id="summary-meta" class="mt-0.5 block truncate text-xs tabular-nums text-slate-400"></span>
+            </span>
+          </span>
+          <span class="shrink-0 rounded-lg border border-slate-700/90 bg-slate-950 px-2.5 py-1 text-xs font-medium text-slate-200">
+            <span class="label-edit">Edit trip</span>
+            <span class="label-close">Hide</span>
+          </span>
+        </summary>
+        <div class="border-t border-slate-800/80 p-4 sm:p-5">
+          <TripControls />
+        </div>
+      </details>
+
+      <div
+        id="error"
+        class="hidden rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
+        role="alert"
+      ></div>
+
+      <section id="result" class="flex flex-col gap-6">
+        <div class="space-y-1.5 rounded-2xl border border-slate-800/90 bg-slate-900/40 p-4 sm:p-5">
+          <p id="verdict" class="text-xl font-semibold leading-snug text-emerald-300"></p>
+          <div id="meta" class="text-xs text-slate-400"></div>
+        </div>
+
+        <div
+          id="stats"
+          class="grid gap-4 rounded-2xl border border-slate-800/90 bg-slate-900/60 p-4 sm:grid-cols-3"
+        ></div>
+
+        <div class="space-y-2 rounded-2xl border border-slate-800/90 bg-slate-900/60 p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-xs font-medium uppercase tracking-wide text-slate-400">
+              How the sun moves during your trip
+            </h2>
+            <span id="timeline-duration" class="text-[11px] tabular-nums text-slate-400"></span>
+          </div>
+          <div id="timeline" class="flex h-4 w-full overflow-hidden rounded-md bg-slate-800"></div>
+          <div id="timeline-labels" class="flex justify-between text-[11px] tabular-nums text-slate-400"></div>
+          <div class="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-[11px] text-slate-400">
+            <span class="inline-flex items-center gap-1.5">
+              <i class="inline-block h-2.5 w-2.5 rounded-sm bg-sky-400/85"></i>sun on the left
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <i class="inline-block h-2.5 w-2.5 rounded-sm bg-amber-400/85"></i>sun on the right
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <i class="inline-block h-2.5 w-2.5 rounded-sm bg-slate-600/70"></i>no side sun or after dark
+            </span>
+          </div>
+        </div>
+
+        <div class="space-y-3 rounded-2xl border border-slate-800/90 bg-slate-900/60 p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-xs font-medium uppercase tracking-wide text-slate-400">
+              Cabin seat view
+            </h2>
+            <div class="flex items-center gap-2 text-[11px] text-slate-400">
+              <span>less comfortable</span>
+              <span
+                class="h-2 w-24 rounded-full"
+                style="background: linear-gradient(90deg, hsl(4 70% 38%), hsl(72 70% 38%), hsl(140 70% 38%))"
+              ></span>
+              <span>more comfortable</span>
+            </div>
+          </div>
+
+          <div class="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_17rem]">
+            <div
+              id="seatmap"
+              class="rounded-xl border border-slate-800/80 bg-slate-950/70 p-3 text-slate-400 sm:p-4"
+            ></div>
+
+            <aside
+              aria-label="Seat details"
+              class="flex flex-col gap-3 rounded-xl border border-slate-800/80 bg-slate-950/70 p-3.5"
+            >
+              <div id="seat-detail" class="space-y-3 text-xs text-slate-300"></div>
+              <div class="border-t border-slate-800/80 pt-3">
+                <h3 class="mb-2 text-[11px] font-medium uppercase tracking-wide text-slate-400">
+                  Best seats
+                </h3>
+                <div id="best" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </aside>
+          </div>
+        </div>
+
+        <ul id="notes" class="list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-slate-500"></ul>
+      </section>
+
+      <footer class="border-t border-slate-800 pt-4 text-[11px] leading-relaxed text-slate-500">
+        <p>
+          Road geometry © OpenStreetMap contributors, ODbL, routed with OSRM (cached highways) and
+          direct district-to-district bearing fallback across all 64 districts. Sun positions computed
+          with Astronomy Engine. Comfort assumes a 1&nbsp;m window band and constant average speed.
+        </p>
+      </footer>
+    </main>
+
+    <script>
+      import '../ui/app.ts';
+    </script>
+  </body>
+</html>

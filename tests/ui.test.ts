@@ -1,38 +1,48 @@
 // @vitest-environment happy-dom
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { defaultDhakaDepartureInput } from '../src/ui/format.js';
 
 const MARKUP = `
-  <button id="corridor-trigger" type="button" role="combobox" aria-expanded="false">
-    <span data-dropdown-label></span>
-    <span data-dropdown-badge></span>
-  </button>
-  <ul id="corridor-listbox" role="listbox" class="hidden"></ul>
-  <select id="corridor" class="hidden"></select>
+  <h1 id="trip-heading">Trip seat recommendation</h1>
+  <details id="trip-options-details">
+    <summary id="trip-options-summary">
+      <span id="summary-route"></span>
+      <span id="summary-meta"></span>
+    </summary>
+    <div>
+      <button id="corridor-trigger" type="button" role="combobox" aria-expanded="false">
+        <span data-dropdown-label></span>
+        <span data-dropdown-badge></span>
+      </button>
+      <ul id="corridor-listbox" role="listbox" class="hidden"></ul>
+      <select id="corridor" name="corridor" class="hidden"></select>
 
-  <select id="from-stop" class="hidden"></select>
-  <input id="from-stop-input" />
-  <button id="from-stop-toggle" type="button"></button>
-  <ul id="from-stop-listbox" class="hidden"></ul>
+      <select id="from-stop" name="from" class="hidden"></select>
+      <input id="from-stop-input" />
+      <button id="from-stop-toggle" type="button"></button>
+      <ul id="from-stop-listbox" class="hidden"></ul>
 
-  <button id="swap-stops" type="button"></button>
+      <button id="swap-stops" type="button"></button>
 
-  <select id="to-stop" class="hidden"></select>
-  <input id="to-stop-input" />
-  <button id="to-stop-toggle" type="button"></button>
-  <ul id="to-stop-listbox" class="hidden"></ul>
+      <select id="to-stop" name="to" class="hidden"></select>
+      <input id="to-stop-input" />
+      <button id="to-stop-toggle" type="button"></button>
+      <ul id="to-stop-listbox" class="hidden"></ul>
 
-  <button id="when-trigger" type="button" aria-expanded="false">
-    <span data-dt-label></span>
-  </button>
-  <div id="when-popover" role="dialog" class="hidden"></div>
-  <input id="when" type="datetime-local" class="hidden" />
+      <button id="when-trigger" type="button" aria-expanded="false">
+        <span data-dt-label></span>
+      </button>
+      <div id="when-popover" role="dialog" class="hidden"></div>
+      <input id="when" name="when" type="datetime-local" class="hidden" />
 
-  <button id="layout-trigger" type="button" role="combobox" aria-expanded="false">
-    <span data-dropdown-label></span>
-    <span data-dropdown-badge></span>
-  </button>
-  <ul id="layout-listbox" role="listbox" class="hidden"></ul>
-  <select id="layout" class="hidden"></select>
+      <button id="layout-trigger" type="button" role="combobox" aria-expanded="false">
+        <span data-dropdown-label></span>
+        <span data-dropdown-badge></span>
+      </button>
+      <ul id="layout-listbox" role="listbox" class="hidden"></ul>
+      <select id="layout" name="layout" class="hidden"></select>
+    </div>
+  </details>
 
   <div id="error" class="hidden"></div>
   <div id="result">
@@ -69,10 +79,24 @@ async function waitForVerdict(): Promise<string> {
 
 describe('browser app', () => {
   beforeAll(async () => {
+    window.history.replaceState(
+      null,
+      '',
+      `/trip?corridor=all-districts&from=dhaka-mohakhali&to=chattogram-agrabad&when=${encodeURIComponent(defaultDhakaDepartureInput())}&layout=ac-2-2`,
+    );
     document.body.innerHTML = MARKUP;
     // app.ts runs its bootstrap on import, so the DOM must exist first.
     await import('../src/ui/app.js');
     await waitForVerdict();
+  });
+
+  it('starts with trip options collapsed and displays trip summary', () => {
+    const details = $<HTMLDetailsElement>('trip-options-details');
+    expect(details.open).toBe(false);
+    expect($('summary-route').textContent).toContain('Dhaka');
+    expect($('summary-route').textContent).toContain('Chattogram');
+    expect($('summary-meta').textContent).toContain('AC Coach 2+2');
+    expect($('trip-heading').textContent).toContain('Dhaka');
   });
 
   it('populates the corridor and layout selects and custom triggers', () => {
@@ -151,7 +175,9 @@ describe('browser app', () => {
   it('uses the custom date and time picker component', async () => {
     const trigger = $('when-trigger');
     const popover = $('when-popover');
+    const whenInput = $<HTMLInputElement>('when');
 
+    expect(whenInput.value).toBe(defaultDhakaDepartureInput());
     expect(trigger.textContent?.trim().length).toBeGreaterThan(0);
 
     trigger.click();
@@ -159,14 +185,49 @@ describe('browser app', () => {
     expect(popover.classList.contains('hidden')).toBe(false);
     expect(popover.querySelectorAll('[data-cal-day]').length).toBeGreaterThanOrEqual(28);
 
+    // Changing month must keep the modal open.
+    const monthLabelBefore = popover.querySelector('[data-cal-month-label]')?.textContent;
+    popover.querySelector<HTMLButtonElement>('[data-cal-nav="next"]')!.click();
+    expect(popover.classList.contains('hidden')).toBe(false);
+    expect(popover.querySelector('[data-cal-month-label]')?.textContent).not.toBe(monthLabelBefore);
+
+    popover.querySelector<HTMLButtonElement>('[data-cal-nav="prev"]')!.click();
+    expect(popover.classList.contains('hidden')).toBe(false);
+    expect(popover.querySelector('[data-cal-month-label]')?.textContent).toBe(monthLabelBefore);
+
+    // Adjusting hour, minute, AM/PM, or presets must keep the modal open.
+    popover.querySelector<HTMLButtonElement>('[data-time-step="hour:1"]')!.click();
+    expect(popover.classList.contains('hidden')).toBe(false);
+    expect(whenInput.value).toMatch(/T10:00$/);
+
+    popover.querySelector<HTMLButtonElement>('[data-time-step="minute:5"]')!.click();
+    expect(popover.classList.contains('hidden')).toBe(false);
+    expect(whenInput.value).toMatch(/T10:05$/);
+
+    popover.querySelector<HTMLButtonElement>('[data-dt-period="PM"]')!.click();
+    expect(popover.classList.contains('hidden')).toBe(false);
+    expect(whenInput.value).toMatch(/T22:05$/);
+
+    // Clicking a calendar day must also keep the modal open.
+    popover.querySelector<HTMLButtonElement>('[data-cal-day="15"]')!.click();
+    expect(popover.classList.contains('hidden')).toBe(false);
+    expect(whenInput.value).toMatch(/-15T22:05$/);
+
     const morningPreset = popover.querySelector<HTMLButtonElement>('[data-dt-preset="7:0"]');
     expect(morningPreset).not.toBeNull();
     morningPreset!.click();
+    expect(popover.classList.contains('hidden')).toBe(false);
 
-    expect($<HTMLInputElement>('when').value).toMatch(/T07:00$/);
+    expect(whenInput.value).toMatch(/T07:00$/);
 
     const doneBtn = popover.querySelector<HTMLButtonElement>('[data-dt-done]');
     doneBtn!.click();
+    expect(popover.classList.contains('hidden')).toBe(true);
+
+    // Clicking outside closes an open picker.
+    trigger.click();
+    expect(popover.classList.contains('hidden')).toBe(false);
+    document.body.click();
     expect(popover.classList.contains('hidden')).toBe(true);
 
     await vi.waitFor(
@@ -340,5 +401,11 @@ describe('browser app', () => {
       { timeout: 10_000, interval: 25 },
     );
     expect($('result').classList.contains('hidden')).toBe(false);
+
+    // URL query parameters stay synced with edits for refresh persistence.
+    const urlParams = new URLSearchParams(window.location.search);
+    expect(urlParams.get('corridor')).toBe('dhaka-sylhet');
+    expect(urlParams.get('from')).toBe('dhaka-mohakhali');
+    expect(urlParams.get('to')).toBe('sylhet');
   });
 });

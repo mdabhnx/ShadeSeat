@@ -1,47 +1,18 @@
-import { loadRoute } from '../data/browser.js';
-import { CORRIDORS } from '../data/corridors.js';
-import { STOPS, getStop } from '../data/stops.js';
 import { analyseTrip } from '../domain/comfort.js';
 import type { SeatScore, TripAnalysis } from '../domain/comfort.js';
-import { LAYOUTS, getLayout } from '../domain/layout.js';
-import { buildDirectRoute, reverseRoute, sliceRoute, stopKm } from '../domain/route.js';
+import { getLayout } from '../domain/layout.js';
 import { sampleTrip } from '../domain/trip.js';
-import type { BusLayout, Route } from '../domain/types.js';
-import { initLocationSelect } from './combobox.js';
-import { initDateTimePicker } from './datetime-picker.js';
-import { escapeHtml, initCustomSelect } from './dropdown.js';
-import { hhmm, parseDhakaLocal, pct, scoreColor, scoreLabel, toDhakaLocalInput } from './format.js';
+import type { BusLayout } from '../domain/types.js';
+import { escapeHtml } from './dropdown.js';
+import { hhmm, parseDhakaLocal, pct, scoreColor, scoreLabel } from './format.js';
 import { renderSeatMap, renderTimeline } from './seatmap.js';
+import { el, formatDuration, initTripControls } from './trip-controls.js';
+import { buildTripSearchParams, resolveInitialTripParams } from './trip-params.js';
 
-const ALL_DISTRICTS_ID = 'all-districts';
-
-function el<T extends HTMLElement>(id: string): T {
-  const node = document.getElementById(id);
-  if (!node) throw new Error(`Missing element #${id}`);
-  return node as T;
-}
-
-const corridorSel = el<HTMLSelectElement>('corridor');
-const corridorTrigger = el<HTMLButtonElement>('corridor-trigger');
-const corridorListbox = el<HTMLUListElement>('corridor-listbox');
-
-const fromSel = el<HTMLSelectElement>('from-stop');
-const toSel = el<HTMLSelectElement>('to-stop');
-const fromInput = el<HTMLInputElement>('from-stop-input');
-const toInput = el<HTMLInputElement>('to-stop-input');
-const fromToggle = el<HTMLButtonElement>('from-stop-toggle');
-const toToggle = el<HTMLButtonElement>('to-stop-toggle');
-const fromListbox = el<HTMLUListElement>('from-stop-listbox');
-const toListbox = el<HTMLUListElement>('to-stop-listbox');
-const swapBtn = el<HTMLButtonElement>('swap-stops');
-
-const whenInput = el<HTMLInputElement>('when');
-const whenTrigger = el<HTMLButtonElement>('when-trigger');
-const whenPopover = el<HTMLDivElement>('when-popover');
-
-const layoutSel = el<HTMLSelectElement>('layout');
-const layoutTrigger = el<HTMLButtonElement>('layout-trigger');
-const layoutListbox = el<HTMLUListElement>('layout-listbox');
+const detailsEl = el<HTMLDetailsElement>('trip-options-details');
+const summaryRouteEl = el<HTMLElement>('summary-route');
+const summaryMetaEl = el<HTMLElement>('summary-meta');
+const tripHeadingEl = document.getElementById('trip-heading');
 
 const errorBox = el<HTMLDivElement>('error');
 const resultBox = el<HTMLDivElement>('result');
@@ -60,102 +31,11 @@ let currentAnalysis: TripAnalysis | null = null;
 let selectedSeatId: string | null = null;
 let updateSeq = 0;
 
-const stopInfo = (id: string): { name: string; hint: string } => {
-  try {
-    const s = getStop(id);
-    const parts = [s.nameBn, `${s.division} Division`].filter(Boolean);
-    return { name: s.name, hint: parts.join(' · ') };
-  } catch {
-    return { name: id, hint: '' };
-  }
-};
-
-const stopName = (id: string): string => stopInfo(id).name;
-
-function formatDuration(min: number): string {
-  const rounded = Math.round(min);
-  const h = Math.floor(rounded / 60);
-  const m = rounded % 60;
-  return h > 0 ? `${h}h ${m}m` : `${m}m`;
-}
-
-function fillCorridors(): void {
-  const allOption =
-    `<option value="${ALL_DISTRICTS_ID}" data-badge="64 districts" ` +
-    `data-hint="Pick any origin and destination across Bangladesh">All 64 districts (Any → Any)</option>`;
-
-  const corridorOptions = CORRIDORS.map((c) => {
-    const badge = `${c.via.length} stops`;
-    const hint = `~${formatDuration(c.typicalDurationMin)} · ${c.operators.slice(0, 3).join(', ')}`;
-    return (
-      `<option value="${escapeHtml(c.id)}" data-badge="${escapeHtml(badge)}" ` +
-      `data-hint="${escapeHtml(hint)}">${escapeHtml(c.name)}</option>`
-    );
-  }).join('');
-
-  corridorSel.innerHTML = allOption + corridorOptions;
-  corridorSel.value = ALL_DISTRICTS_ID;
-}
-
-function fillLayouts(): void {
-  layoutSel.innerHTML = Object.values(LAYOUTS)
-    .map((l) => {
-      const badge = `${l.seats.length} seats`;
-      return (
-        `<option value="${escapeHtml(l.id)}" data-badge="${escapeHtml(badge)}" ` +
-        `data-hint="${escapeHtml(l.description)}">${escapeHtml(l.name)}</option>`
-      );
-    })
-    .join('');
-}
-
-function findCorridor(id: string): (typeof CORRIDORS)[number] | null {
-  return CORRIDORS.find((c) => c.id === id) ?? null;
-}
-
-function sortedAllStopIds(): string[] {
-  const dhakaIds = ['dhaka-mohakhali', 'dhaka-gabtoli', 'dhaka-sayedabad'];
-  const rest = STOPS.filter((s) => !dhakaIds.includes(s.id))
-    .slice()
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .map((s) => s.id);
-  return [...dhakaIds, ...rest];
-}
-
-function fillStops(preserveFrom?: string, preserveTo?: string): void {
-  const corridor = findCorridor(corridorSel.value);
-  const stopIds = corridor ? corridor.via : sortedAllStopIds();
-
-  const options = stopIds
-    .map((id) => {
-      const info = stopInfo(id);
-      return (
-        `<option value="${escapeHtml(id)}" data-hint="${escapeHtml(info.hint)}">` +
-        `${escapeHtml(info.name)}</option>`
-      );
-    })
-    .join('');
-
-  fromSel.innerHTML = options;
-  toSel.innerHTML = options;
-
-  if (preserveFrom && stopIds.includes(preserveFrom)) {
-    fromSel.value = preserveFrom;
-  } else {
-    fromSel.value = corridor ? corridor.via[0]! : 'dhaka-mohakhali';
-  }
-
-  if (preserveTo && stopIds.includes(preserveTo)) {
-    toSel.value = preserveTo;
-  } else {
-    toSel.value = corridor ? corridor.via[corridor.via.length - 1]! : 'chattogram-agrabad';
-  }
-}
-
 function showError(message: string): void {
   errorBox.textContent = message;
   errorBox.classList.remove('hidden');
   resultBox.classList.add('hidden');
+  detailsEl.open = true;
 }
 
 function clearError(): void {
@@ -331,123 +211,57 @@ function render(analysis: TripAnalysis, layout: BusLayout, approximate: boolean)
   notesEl.innerHTML = notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('');
 }
 
-async function resolveRoute(fromId: string, toId: string): Promise<Route | null> {
-  const explicit = findCorridor(corridorSel.value);
+const initialParams = resolveInitialTripParams(window.location.search);
 
-  if (explicit) {
-    const base = await loadRoute(explicit.id);
-    const fromKm = stopKm(base, fromId);
-    const toKm = stopKm(base, toId);
-
-    if (fromKm === null || toKm === null) {
-      showError('That stop is not on this corridor.');
-      return null;
-    }
-    if (toKm <= fromKm) {
-      showError(
-        `Pick a destination after ${stopName(fromId)} — the bus runs ${explicit.name}.`,
-      );
-      return null;
-    }
-    return sliceRoute(base, fromKm, toKm);
+const controls = initTripControls(initialParams, (source) => {
+  if (source === 'corridor' || source === 'layout') {
+    selectedSeatId = null;
   }
+  syncSummaryAndUrl();
+  void update();
+});
 
-  if (fromId === toId) {
-    showError('Pick a destination different from your boarding stop.');
-    return null;
+function syncSummaryAndUrl(): void {
+  const { routeText, corridorText, whenText, layoutText } = controls.getDisplaySummary();
+  summaryRouteEl.textContent = routeText;
+  summaryMetaEl.textContent = `${corridorText} · ${whenText} · ${layoutText}`;
+  if (tripHeadingEl) {
+    tripHeadingEl.textContent = routeText;
   }
+  document.title = `${routeText} — Road Tracker`;
 
-  // Check if any cached OSRM corridor links these two stops (forward or reverse).
-  const matched = CORRIDORS.find((c) => c.via.includes(fromId) && c.via.includes(toId));
-  if (matched) {
-    const base = await loadRoute(matched.id);
-    const fromKm = stopKm(base, fromId);
-    const toKm = stopKm(base, toId);
-    if (fromKm !== null && toKm !== null) {
-      if (toKm > fromKm) return sliceRoute(base, fromKm, toKm);
-      if (fromKm > toKm) return reverseRoute(sliceRoute(base, toKm, fromKm));
-    }
-  }
-
-  return buildDirectRoute(getStop(fromId), getStop(toId));
+  const query = buildTripSearchParams(controls.getParams()).toString();
+  const nextUrl = `${window.location.pathname}?${query}${window.location.hash}`;
+  window.history.replaceState(null, '', nextUrl);
 }
 
 async function update(): Promise<void> {
   const seq = ++updateSeq;
   try {
-    const route = await resolveRoute(fromSel.value, toSel.value);
-    if (seq !== updateSeq || !route) return;
-
-    if (!whenInput.value.trim()) {
-      showError('Choose a departure date and time to calculate sun positions.');
+    const resolved = await controls.validate();
+    if (seq !== updateSeq) return;
+    if (!resolved.ok) {
+      showError(resolved.error);
       return;
     }
 
-    const layout = getLayout(layoutSel.value);
-    const departure = parseDhakaLocal(whenInput.value);
+    const params = controls.getParams();
+    const layout = getLayout(params.layout);
+    const departure = parseDhakaLocal(params.when);
 
-    const samples = sampleTrip(route, {
+    const samples = sampleTrip(resolved.route, {
       departure,
-      durationMin: route.typicalDurationMin,
+      durationMin: resolved.route.typicalDurationMin,
       stepMeters: 250,
     });
 
     if (seq !== updateSeq) return;
-    render(analyseTrip(samples, layout), layout, route.approximate);
+    render(analyseTrip(samples, layout), layout, resolved.route.approximate);
   } catch (err) {
     if (seq !== updateSeq) return;
     showError((err as Error).message);
   }
 }
-
-function resetWhen(): void {
-  whenInput.value = toDhakaLocalInput(new Date());
-}
-
-fillCorridors();
-fillLayouts();
-fillStops();
-resetWhen();
-
-const corridorSelect = initCustomSelect(corridorSel, corridorTrigger, corridorListbox);
-initCustomSelect(layoutSel, layoutTrigger, layoutListbox);
-const fromCombo = initLocationSelect(fromSel, fromInput, fromListbox, fromToggle);
-const toCombo = initLocationSelect(toSel, toInput, toListbox, toToggle);
-initDateTimePicker(whenInput, whenTrigger, whenPopover);
-
-const syncLocationInputs = (): void => {
-  fromCombo.sync();
-  toCombo.sync();
-};
-
-corridorSel.addEventListener('change', () => {
-  fillStops();
-  syncLocationInputs();
-  selectedSeatId = null;
-  void update();
-});
-fromSel.addEventListener('change', () => void update());
-toSel.addEventListener('change', () => void update());
-whenInput.addEventListener('change', () => void update());
-layoutSel.addEventListener('change', () => {
-  selectedSeatId = null;
-  void update();
-});
-
-swapBtn.addEventListener('click', () => {
-  const nextFrom = toSel.value;
-  const nextTo = fromSel.value;
-  if (corridorSel.value !== ALL_DISTRICTS_ID) {
-    corridorSel.value = ALL_DISTRICTS_ID;
-    corridorSelect.sync();
-    fillStops(nextFrom, nextTo);
-  } else {
-    fromSel.value = nextFrom;
-    toSel.value = nextTo;
-  }
-  syncLocationInputs();
-  void update();
-});
 
 seatmapEl.addEventListener('click', (event) => {
   const seatGroup = (event.target as Element).closest?.('[data-seat-trigger]');
@@ -483,4 +297,5 @@ bestEl.addEventListener('click', (event) => {
   if (seatId) selectSeat(seatId);
 });
 
+syncSummaryAndUrl();
 void update();
