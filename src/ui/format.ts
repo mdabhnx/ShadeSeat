@@ -52,3 +52,14 @@ export function toDhakaLocalInput(date: Date): string {
   const hour = get('hour') === '24' ? '00' : get('hour');
   return `${get('year')}-${get('month')}-${get('day')}T${hour}:${get('minute')}`;
 }
+
+/** Default departure input value in Dhaka time: tomorrow (today + 1 day) at 09:00. */
+export function defaultDhakaDepartureInput(now: Date = new Date()): string {
+  const [datePart] = toDhakaLocalInput(now).split('T');
+  const [year, month, day] = (datePart ?? '').split('-').map(Number);
+  const tomorrow = new Date(Date.UTC(year!, month! - 1, day! + 1));
+  const y = tomorrow.getUTCFullYear();
+  const m = String(tomorrow.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(tomorrow.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}T09:00`;
+}

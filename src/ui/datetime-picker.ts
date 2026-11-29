@@ -1,5 +1,5 @@
 import { DROPDOWN_OPEN_EVENT, escapeHtml, positionDropdownPanel } from './dropdown.js';
-import { toDhakaLocalInput } from './format.js';
+import { defaultDhakaDepartureInput, toDhakaLocalInput } from './format.js';
 
 /**
  * Custom Bangladesh (UTC+6) date & time picker component.
@@ -66,7 +66,7 @@ function parseLocalValue(value: string): ParsedLocalDateTime {
     const minute = Math.min(59, Math.max(0, Number(match[5])));
     return { year, month, day, hour, minute };
   }
-  return parseLocalValue(toDhakaLocalInput(new Date()));
+  return parseLocalValue(defaultDhakaDepartureInput());
 }
 
 function formatLocalValue(dt: ParsedLocalDateTime): string {
@@ -94,6 +94,7 @@ export function initDateTimePicker(
   let open = false;
   let viewYear = 2026;
   let viewMonth = 1;
+  let lastInternalClick: Event | null = null;
 
   const labelSpan = trigger.querySelector<HTMLElement>('[data-dt-label]');
   const chevronEl = trigger.querySelector<SVGElement>('[data-dropdown-chevron]');
@@ -110,11 +111,14 @@ export function initDateTimePicker(
   };
 
   const commit = (next: ParsedLocalDateTime, emit = true): void => {
+    const prev = currentParts();
     const formatted = formatLocalValue(next);
     const changed = input.value !== formatted;
     input.value = formatted;
-    viewYear = next.year;
-    viewMonth = next.month;
+    if (prev.year !== next.year || prev.month !== next.month || prev.day !== next.day) {
+      viewYear = next.year;
+      viewMonth = next.month;
+    }
     syncTrigger();
     if (open) renderPopover();
     if (emit && changed) {
@@ -122,7 +126,102 @@ export function initDateTimePicker(
     }
   };
 
+  const ensurePopoverShell = (): void => {
+    if (popover.querySelector('[data-cal-days]')) return;
+
+    popover.innerHTML = `
+      <div class="space-y-3 p-3">
+        <div class="flex items-center justify-between gap-2">
+          <button type="button" data-cal-nav="prev" aria-label="Previous month"
+            class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-slate-800 bg-slate-950 text-slate-300 transition-colors hover:border-slate-700 hover:text-white">
+            <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M11.78 5.22a.75.75 0 0 1 0 1.06L8.06 10l3.72 3.72a.75.75 0 1 1-1.06 1.06l-4.25-4.25a.75.75 0 0 1 0-1.06l4.25-4.25a.75.75 0 0 1 1.06 0Z" clip-rule="evenodd" />
+            </svg>
+          </button>
+          <div class="flex items-center gap-2">
+            <span data-cal-month-label class="text-xs font-semibold text-slate-100"></span>
+            <button type="button" data-cal-today="true"
+              class="cursor-pointer rounded-md bg-slate-800/90 px-1.5 py-0.5 text-[10px] font-medium text-sky-300 hover:bg-slate-700">
+              Today
+            </button>
+          </div>
+          <button type="button" data-cal-nav="next" aria-label="Next month"
+            class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-slate-800 bg-slate-950 text-slate-300 transition-colors hover:border-slate-700 hover:text-white">
+            <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M8.22 5.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06-1.06L11.94 10 8.22 6.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-slate-500">
+          ${WEEKDAYS_SHORT.map((w) => `<span>${w}</span>`).join('')}
+        </div>
+        <div data-cal-days class="grid grid-cols-7 gap-1"></div>
+
+        <div class="border-t border-slate-800 pt-3">
+          <div class="mb-2 flex items-center justify-between text-[11px] text-slate-400">
+            <span class="font-medium text-slate-300">Time (Bangladesh · UTC+6)</span>
+            <button type="button" data-dt-now="true"
+              class="cursor-pointer rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300 ring-1 ring-emerald-500/30 hover:bg-emerald-500/25">
+              Now
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 p-1">
+              <button type="button" data-time-step="hour:-1" aria-label="Decrease hour"
+                class="flex h-7 w-6 cursor-pointer items-center justify-center rounded text-slate-400 hover:bg-slate-800 hover:text-white">−</button>
+              <span data-dt-hour class="w-6 text-center text-sm font-semibold tabular-nums text-white"></span>
+              <button type="button" data-time-step="hour:1" aria-label="Increase hour"
+                class="flex h-7 w-6 cursor-pointer items-center justify-center rounded text-slate-400 hover:bg-slate-800 hover:text-white">+</button>
+            </div>
+
+            <span class="text-sm font-bold text-slate-500">:</span>
+
+            <div class="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 p-1">
+              <button type="button" data-time-step="minute:-5" aria-label="Decrease minutes by 5"
+                class="flex h-7 w-6 cursor-pointer items-center justify-center rounded text-slate-400 hover:bg-slate-800 hover:text-white">−</button>
+              <span data-dt-minute class="w-6 text-center text-sm font-semibold tabular-nums text-white"></span>
+              <button type="button" data-time-step="minute:5" aria-label="Increase minutes by 5"
+                class="flex h-7 w-6 cursor-pointer items-center justify-center rounded text-slate-400 hover:bg-slate-800 hover:text-white">+</button>
+            </div>
+
+            <div class="grid grid-cols-2 rounded-lg border border-slate-800 bg-slate-950 p-0.5 text-[11px] font-semibold" role="group" aria-label="AM or PM">
+              <button type="button" data-dt-period="AM" aria-pressed="false"
+                class="cursor-pointer rounded-md px-2 py-1.5 transition-colors text-slate-400 hover:text-white">AM</button>
+              <button type="button" data-dt-period="PM" aria-pressed="false"
+                class="cursor-pointer rounded-md px-2 py-1.5 transition-colors text-slate-400 hover:text-white">PM</button>
+            </div>
+          </div>
+
+          <div class="mt-2.5 flex items-center justify-between gap-1.5">
+            <div class="flex flex-wrap gap-1">
+              ${[
+                { label: '07:00', h: 7, m: 0 },
+                { label: '12:00', h: 12, m: 0 },
+                { label: '15:00', h: 15, m: 0 },
+                { label: '22:00', h: 22, m: 0 },
+              ]
+                .map(
+                  (p) =>
+                    `<button type="button" data-dt-preset="${p.h}:${p.m}" ` +
+                    `class="cursor-pointer rounded-md border border-slate-800 bg-slate-950 px-2 py-1 text-[10px] font-medium tabular-nums text-slate-300 transition-colors hover:border-slate-700 hover:bg-slate-800 hover:text-white">${p.label}</button>`,
+                )
+                .join('')}
+            </div>
+            <button type="button" data-dt-done="true"
+              class="cursor-pointer rounded-md bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-100 hover:bg-slate-700">
+              Done
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  };
+
   const renderPopover = (): void => {
+    ensurePopoverShell();
+
     const sel = currentParts();
     const today = parseLocalValue(toDhakaLocalInput(new Date()));
     const todayIso = `${today.year}-${pad2(today.month)}-${pad2(today.day)}`;
@@ -153,97 +252,45 @@ export function initDateTimePicker(
       );
     }
 
+    const monthLabelEl = popover.querySelector<HTMLElement>('[data-cal-month-label]');
+    if (monthLabelEl) monthLabelEl.textContent = monthLabel;
+
+    const daysEl = popover.querySelector<HTMLElement>('[data-cal-days]');
+    if (daysEl) {
+      const focusedDay =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement.closest<HTMLElement>('[data-cal-day]')?.getAttribute('data-cal-day')
+          : null;
+      daysEl.innerHTML = dayCells.join('');
+      if (focusedDay) {
+        daysEl.querySelector<HTMLButtonElement>(`[data-cal-day="${focusedDay}"]`)?.focus();
+      }
+    }
+
     const hour12 = sel.hour % 12 || 12;
     const isPm = sel.hour >= 12;
 
-    popover.innerHTML = `
-      <div class="space-y-3 p-3">
-        <div class="flex items-center justify-between gap-2">
-          <button type="button" data-cal-nav="prev" aria-label="Previous month"
-            class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-slate-800 bg-slate-950 text-slate-300 transition-colors hover:border-slate-700 hover:text-white">
-            <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-              <path fill-rule="evenodd" d="M11.78 5.22a.75.75 0 0 1 0 1.06L8.06 10l3.72 3.72a.75.75 0 1 1-1.06 1.06l-4.25-4.25a.75.75 0 0 1 0-1.06l4.25-4.25a.75.75 0 0 1 1.06 0Z" clip-rule="evenodd" />
-            </svg>
-          </button>
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-semibold text-slate-100">${escapeHtml(monthLabel)}</span>
-            <button type="button" data-cal-today="true"
-              class="cursor-pointer rounded-md bg-slate-800/90 px-1.5 py-0.5 text-[10px] font-medium text-sky-300 hover:bg-slate-700">
-              Today
-            </button>
-          </div>
-          <button type="button" data-cal-nav="next" aria-label="Next month"
-            class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-slate-800 bg-slate-950 text-slate-300 transition-colors hover:border-slate-700 hover:text-white">
-            <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-              <path fill-rule="evenodd" d="M8.22 5.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06-1.06L11.94 10 8.22 6.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
-            </svg>
-          </button>
-        </div>
+    const hourEl = popover.querySelector<HTMLElement>('[data-dt-hour]');
+    if (hourEl) hourEl.textContent = pad2(hour12);
 
-        <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-slate-500">
-          ${WEEKDAYS_SHORT.map((w) => `<span>${w}</span>`).join('')}
-        </div>
-        <div class="grid grid-cols-7 gap-1">${dayCells.join('')}</div>
+    const minuteEl = popover.querySelector<HTMLElement>('[data-dt-minute]');
+    if (minuteEl) minuteEl.textContent = pad2(sel.minute);
 
-        <div class="border-t border-slate-800 pt-3">
-          <div class="mb-2 flex items-center justify-between text-[11px] text-slate-400">
-            <span class="font-medium text-slate-300">Time (Bangladesh · UTC+6)</span>
-            <button type="button" data-dt-now="true"
-              class="cursor-pointer rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300 ring-1 ring-emerald-500/30 hover:bg-emerald-500/25">
-              Now
-            </button>
-          </div>
+    const amBtn = popover.querySelector<HTMLButtonElement>('[data-dt-period="AM"]');
+    const pmBtn = popover.querySelector<HTMLButtonElement>('[data-dt-period="PM"]');
+    const activePeriodCls = ['bg-sky-500', 'text-slate-950'];
+    const inactivePeriodCls = ['text-slate-400', 'hover:text-white'];
 
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 p-1">
-              <button type="button" data-time-step="hour:-1" aria-label="Decrease hour"
-                class="flex h-7 w-6 cursor-pointer items-center justify-center rounded text-slate-400 hover:bg-slate-800 hover:text-white">−</button>
-              <span data-dt-hour class="w-6 text-center text-sm font-semibold tabular-nums text-white">${pad2(hour12)}</span>
-              <button type="button" data-time-step="hour:1" aria-label="Increase hour"
-                class="flex h-7 w-6 cursor-pointer items-center justify-center rounded text-slate-400 hover:bg-slate-800 hover:text-white">+</button>
-            </div>
-
-            <span class="text-sm font-bold text-slate-500">:</span>
-
-            <div class="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 p-1">
-              <button type="button" data-time-step="minute:-5" aria-label="Decrease minutes by 5"
-                class="flex h-7 w-6 cursor-pointer items-center justify-center rounded text-slate-400 hover:bg-slate-800 hover:text-white">−</button>
-              <span data-dt-minute class="w-6 text-center text-sm font-semibold tabular-nums text-white">${pad2(sel.minute)}</span>
-              <button type="button" data-time-step="minute:5" aria-label="Increase minutes by 5"
-                class="flex h-7 w-6 cursor-pointer items-center justify-center rounded text-slate-400 hover:bg-slate-800 hover:text-white">+</button>
-            </div>
-
-            <div class="grid grid-cols-2 rounded-lg border border-slate-800 bg-slate-950 p-0.5 text-[11px] font-semibold" role="group" aria-label="AM or PM">
-              <button type="button" data-dt-period="AM" aria-pressed="${!isPm ? 'true' : 'false'}"
-                class="cursor-pointer rounded-md px-2 py-1.5 transition-colors ${!isPm ? 'bg-sky-500 text-slate-950' : 'text-slate-400 hover:text-white'}">AM</button>
-              <button type="button" data-dt-period="PM" aria-pressed="${isPm ? 'true' : 'false'}"
-                class="cursor-pointer rounded-md px-2 py-1.5 transition-colors ${isPm ? 'bg-sky-500 text-slate-950' : 'text-slate-400 hover:text-white'}">PM</button>
-            </div>
-          </div>
-
-          <div class="mt-2.5 flex items-center justify-between gap-1.5">
-            <div class="flex flex-wrap gap-1">
-              ${[
-                { label: '07:00', h: 7, m: 0 },
-                { label: '12:00', h: 12, m: 0 },
-                { label: '15:00', h: 15, m: 0 },
-                { label: '22:00', h: 22, m: 0 },
-              ]
-                .map(
-                  (p) =>
-                    `<button type="button" data-dt-preset="${p.h}:${p.m}" ` +
-                    `class="cursor-pointer rounded-md border border-slate-800 bg-slate-950 px-2 py-1 text-[10px] font-medium tabular-nums text-slate-300 transition-colors hover:border-slate-700 hover:bg-slate-800 hover:text-white">${p.label}</button>`,
-                )
-                .join('')}
-            </div>
-            <button type="button" data-dt-done="true"
-              class="cursor-pointer rounded-md bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-100 hover:bg-slate-700">
-              Done
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
+    if (amBtn) {
+      amBtn.setAttribute('aria-pressed', String(!isPm));
+      amBtn.classList.remove(...(!isPm ? inactivePeriodCls : activePeriodCls));
+      amBtn.classList.add(...(!isPm ? activePeriodCls : inactivePeriodCls));
+    }
+    if (pmBtn) {
+      pmBtn.setAttribute('aria-pressed', String(isPm));
+      pmBtn.classList.remove(...(isPm ? inactivePeriodCls : activePeriodCls));
+      pmBtn.classList.add(...(isPm ? activePeriodCls : inactivePeriodCls));
+    }
   };
 
   const openPopover = (): void => {
@@ -295,6 +342,7 @@ export function initDateTimePicker(
   });
 
   popover.addEventListener('click', (event) => {
+    lastInternalClick = event;
     const target = event.target as HTMLElement;
 
     const nav = target.closest('[data-cal-nav]')?.getAttribute('data-cal-nav');
@@ -377,6 +425,10 @@ export function initDateTimePicker(
   });
 
   document.addEventListener('click', (event) => {
+    if (event === lastInternalClick) {
+      lastInternalClick = null;
+      return;
+    }
     if (
       open &&
       event.target instanceof Node &&

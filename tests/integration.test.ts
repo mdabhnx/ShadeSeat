@@ -6,7 +6,12 @@ import { analyseTrip } from '../src/domain/comfort.js';
 import { getLayout } from '../src/domain/layout.js';
 import { sliceRoute, stopKm } from '../src/domain/route.js';
 import { sampleTrip } from '../src/domain/trip.js';
-import { hhmm, parseDhakaLocal, toDhakaLocalInput } from '../src/ui/format.js';
+import {
+  defaultDhakaDepartureInput,
+  hhmm,
+  parseDhakaLocal,
+  toDhakaLocalInput,
+} from '../src/ui/format.js';
 
 const LAYOUT = getLayout('ac-2-2');
 
@@ -98,5 +103,13 @@ describe('time helpers', () => {
     const date = parseDhakaLocal('2025-06-21T15:30');
     expect(toDhakaLocalInput(date)).toBe('2025-06-21T15:30');
     expect(hhmm(date)).toBe('15:30');
+  });
+
+  it('defaults departure to tomorrow (today + 1 day) at 09:00 in Bangladesh time', () => {
+    expect(defaultDhakaDepartureInput(new Date('2026-11-29T15:21:26Z'))).toBe('2026-11-30T09:00');
+    // Handles month rollover (Nov 30 -> Dec 1)
+    expect(defaultDhakaDepartureInput(new Date('2026-11-30T10:00:00Z'))).toBe('2026-12-01T09:00');
+    // Uses Bangladesh date (19:00 UTC on Dec 31 is already Jan 1 01:00 in Dhaka)
+    expect(defaultDhakaDepartureInput(new Date('2026-12-31T19:00:00Z'))).toBe('2027-01-02T09:00');
   });
 });
