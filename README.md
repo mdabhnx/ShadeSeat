@@ -77,14 +77,16 @@ tests) and in the browser. The Astro page ships no framework runtime.
 ## Commands
 
 ```bash
-npm run dev          # local dev server
-npm run build        # static site into dist/
-npm run verify       # typecheck + tests + astro check + build
+pnpm install         # pnpm is the only supported package manager
 
-npm test             # 77 tests: physics, data integrity, and the browser app itself
-npm run brain -- --route dhaka-chattogram --at 2025-06-21T15:30
-npm run brain -- --route dhaka-chattogram --from dhaka-mohakhali --to cumilla --at 2025-06-21T07:00
-npm run routes:fetch # re-fetch road geometry from OSRM (needs network)
+pnpm dev             # local dev server
+pnpm build           # static site into dist/
+pnpm verify          # typecheck + tests + astro check + build
+
+pnpm test            # 77 tests: physics, data integrity, and the browser app itself
+pnpm brain --route dhaka-chattogram --at 2025-06-21T15:30
+pnpm brain --route dhaka-chattogram --from dhaka-mohakhali --to cumilla --at 2025-06-21T07:00
+pnpm routes:fetch    # re-fetch road geometry from OSRM (needs network)
 ```
 
 The CLI prints the verdict, the sun timeline, and a heat-mapped seat plan:

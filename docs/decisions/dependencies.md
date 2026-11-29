@@ -4,14 +4,19 @@ Audit date: 2026-06-21 (re-run and update this file on every dependency change).
 
 Method:
 
-1. `npm view <pkg> version license dependencies` — licence and transitive surface.
-2. `npm audit` and `npm audit --omit=dev` — advisory scan.
+1. `pnpm view <pkg> version license dependencies` — licence and transitive surface.
+2. `pnpm audit` and `pnpm audit --prod` — advisory scan.
 3. OSV.dev advisory check for the resolved versions.
 4. `.npmrc` enforces `ignore-scripts=true`, `save-exact=true` so no package runs
    install scripts and versions are pinned.
 5. Registry metadata review for maintainer count and last publish.
 
-Current status: **`npm audit` reports 0 vulnerabilities (runtime and dev).**
+Package manager is **pnpm 10** (pinned via `packageManager` in `package.json`).
+`pnpm-lock.yaml` is committed; there is no `package-lock.json`. pnpm's strict
+node_modules layout also means a package cannot import something it never
+declared — a class of bug npm's hoisting hides.
+
+Current status: **`pnpm audit` reports 0 vulnerabilities (runtime and dev).**
 
 ## Accepted
 
@@ -30,7 +35,7 @@ Current status: **`npm audit` reports 0 vulnerabilities (runtime and dev).**
 | `suncalc` | Works and has zero deps, but **declares no licence in its npm metadata**, so its terms cannot be confirmed from the registry alone. `astronomy-engine` is MIT, higher accuracy, and gives sunrise/sunset from the same library. |
 | `@react-three/drei` | MIT, but pulls a large transitive tree (three-stdlib, troika, camera-controls, meshline). Largest attack surface in the proposed stack for a handful of helpers. 3D is deferred; revisit and deep-import only what is needed. |
 | `deck.gl` | MIT, but brings luma.gl and math.gl for a 3D route view that MapLibre covers at a fraction of the footprint. |
-| `vitest` < 5 | `npm audit` flagged 6 advisories including a **critical** tinypool prototype-pollution-to-RCE and a vite/esbuild dev-server advisory. Upgraded to 5.1.2 rather than accepting them, even though they were dev-only. |
+| `vitest` < 5 | `pnpm audit` flagged 6 advisories including a **critical** tinypool prototype-pollution-to-RCE and a vite/esbuild dev-server advisory. Upgraded to 5.1.2 rather than accepting them, even though they were dev-only. |
 
 ## Notes
 
